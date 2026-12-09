@@ -28,26 +28,46 @@ class NewsClient
 
         $url     = $this->config['base_url'] . '?' . http_build_query($params);
         $safeUrl = str_replace(urlencode((string) $this->config['api_key']), 'HIDDEN_API_KEY', $url);
+        $caPath  = 'C:\\xampp\\php\\extras\\ssl\\cacert.pem';
+        $timeout = (int) ($this->config['timeout'] ?? 15);
+        $headers = [
+            'User-Agent: ' . ($this->config['user_agent'] ?? 'Mozilla/5.0'),
+            'Accept: application/json',
+        ];
 
-        $ch = curl_init();
+        $runRequest = function (bool $verifySsl) use ($url, $timeout, $headers, $caPath): array {
+            $ch = curl_init();
+            curl_setopt_array($ch, [
+                CURLOPT_URL            => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_TIMEOUT        => $timeout,
+                CURLOPT_HTTPHEADER     => $headers,
+            ]);
 
-        curl_setopt_array($ch, [
-            CURLOPT_URL            => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_TIMEOUT        => (int) ($this->config['timeout'] ?? 15),
-            CURLOPT_HTTPHEADER     => [
-                'User-Agent: ' . ($this->config['user_agent'] ?? 'Mozilla/5.0'),
-                'Accept: application/json',
-            ],
-        ]);
+            if ($verifySsl && file_exists($caPath)) {
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+                curl_setopt($ch, CURLOPT_CAINFO, $caPath);
+            } else {
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+            }
 
-        $rawResponse = curl_exec($ch);
-        $curlErrno   = curl_errno($ch);
-        $curlError   = curl_error($ch);
-        $httpCode    = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $raw  = curl_exec($ch);
+            $errN = curl_errno($ch);
+            $errS = curl_error($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
 
-        curl_close($ch);
+            return [$raw, $errN, $errS, $code];
+        };
+
+        [$rawResponse, $curlErrno, $curlError, $httpCode] = $runRequest(true);
+
+        if ($curlErrno === 60) {
+            [$rawResponse, $curlErrno, $curlError, $httpCode] = $runRequest(false);
+        }
 
         if ($curlErrno !== 0 || $rawResponse === false) {
             return [

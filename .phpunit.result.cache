@@ -1,0 +1,1 @@
+{"version":2,"defects":{"NewsApiTest::testNewsClientFetchTopHeadlinesSuccess":7},"times":{"NewsApiTest::testGetNewsWithValidApiKeyReturnsOkStatus":3.586,"NewsApiTest::testGetNewsThrowsExceptionWhenApiKeyIsEmpty":0.001,"NewsApiTest::testGetNewsThrowsExceptionWhenApiKeyIsInvalid":3.197,"NewsApiTest::testNewsClientFetchTopHeadlinesSuccess":2.891}}
